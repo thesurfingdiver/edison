@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Doyler Bass App</title>
+    
+    <!-- PWA Manifest & Theme Colors -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#0f172a">
+    <link rel="apple-touch-icon" href="icon-192.png">
+
+    <style>
+        :root {
+            --bg-main: #0f172a; --bg-surface: #1e293b; --text-main: #f8fafc; 
+            --accent-blue: #3b82f6; --accent-purple: #8b5cf6; --accent-green: #10b981; 
+            --accent-red: #ef4444; --accent-orange: #f59e0b; --text-muted: #94a3b8;
+        }
+        * { box-sizing: border-box; }
+        body { background-color: var(--bg-main); color: var(--text-main); font-family: system-ui, -apple-system, sans-serif; margin: 0; padding: 12px; padding-bottom: 150px; text-align: left;}
+        
+        /* Universal Header */
+        .page-header { background-color: rgba(15, 23, 42, 0.98); backdrop-filter: blur(10px); position: sticky; top: 0; padding: 15px 0; border-bottom: 2px solid var(--bg-surface); margin-bottom: 20px; z-index: 100; }
+        .header-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+        .app-title { font-size: 28px; font-weight: 900; background: linear-gradient(to right, var(--accent-blue), var(--accent-purple)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        
+        .header-right { display: flex; align-items: center; gap: 15px; }
+        .clock { font-size: 26px; font-weight: 900; color: var(--accent-orange); }
+        
+        .progress-text { font-size: 20px; color: var(--text-muted); font-weight: bold; margin-bottom: 10px; }
+        .tuning-bar { background: #334155; color: #f8fafc; font-size: 20px; font-weight: 700; padding: 10px; border-radius: 8px; text-align: center; border: 1px solid var(--accent-orange);}
+        .tuning-bar span { color: var(--accent-orange); font-weight: 900; }
+
+        /* List View */
+        .song-row { display: flex; gap: 15px; margin-bottom: 18px; }
+        .tick-box { width: 75px; flex-shrink: 0; background: var(--bg-surface); border: 2px solid #334155; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 36px; cursor: pointer; color: transparent; transition: all 0.2s;}
+        .tick-box.played { background-color: var(--accent-green); border-color: var(--accent-green); color: white; }
+        .song-button { padding: 25px 20px; font-size: 26px; font-weight: 700; color: white; background: var(--bg-surface); border: 1px solid #334155; border-radius: 12px; flex-grow: 1; text-align: left; }
+        .song-button.played { opacity: 0.4; text-decoration: line-through; }
+        
+        /* Song View */
+        #active-title { font-size: 40px; color: var(--accent-blue); margin-bottom: 20px; text-align: center;}
+        .setup { font-size: 22px; font-weight: bold; color: white; background: linear-gradient(135deg, var(--accent-purple), var(--accent-blue)); padding: 20px; border-radius: 12px; margin-bottom: 30px; }
+        .chords { font-size: 60px; font-weight: 900; color: var(--accent-green); white-space: pre-wrap; line-height: 1.4; letter-spacing: 2px;}
+        .section { font-size: 32px; color: var(--accent-purple); display: block; margin-top: 55px; font-style: italic; border-bottom: 2px solid #334155; padding-bottom: 5px; }
+        
+        /* Buttons */
+        .btn-action { background: var(--bg-surface); border: 2px solid var(--accent-purple); color: var(--accent-purple); padding: 12px 18px; border-radius: 10px; font-weight: 900; font-size: 20px; cursor: pointer; }
+        .btn-large { width: 100%; padding: 25px; font-size: 26px; background: var(--accent-green); color: white; border: none; border-radius: 12px; margin-bottom: 20px; font-weight: bold; cursor: pointer;}
+        .btn-large.done { background: #334155; color: var(--text-muted); }
+        .suggestion-btn { display: block; width: 100%; background: var(--bg-surface); color: white; border: 2px solid var(--accent-blue); padding: 20px; font-size: 26px; font-weight: bold; border-radius: 12px; margin-bottom: 12px; text-align: left; cursor: pointer;}
+        .fab-scroll { position: fixed; bottom: 25px; right: 25px; background: var(--accent-blue); color: white; border: none; border-radius: 50px; padding: 25px 30px; font-size: 24px; font-weight: 900; z-index: 1000; box-shadow: 0 6px 15px rgba(0,0,0,0.6); cursor: pointer;}
+        .fab-scroll.active { background: var(--accent-red); }
+        
+        /* Scales View */
+        select { width: 100%; padding: 20px; font-size: 24px; border-radius: 12px; background: var(--bg-surface); color: white; border: 2px solid #334155; margin-bottom: 20px; font-weight: bold; outline: none;}
+        .fretboard { display: grid; grid-template-columns: 55px repeat(4, 1fr); gap: 3px; background-color: #334155; border-radius: 12px; padding: 5px; }
+        .string-label { display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 28px; color: var(--accent-orange); background: var(--bg-main); border-radius: 8px; }
+        .fret { position: relative; background-color: var(--bg-surface); height: 95px; display: flex; align-items: center; justify-content: center; border-right: 3px solid #475569; }
+        .note-dot { width: 60px; height: 60px; border-radius: 50%; z-index: 2; font-weight: 900; color: white; font-size: 24px; display: flex; align-items: center; justify-content: center;}
+        .note-dot.root { background-color: var(--accent-red); box-shadow: 0 0 15px var(--accent-red);}
+        .note-dot.active { background-color: var(--accent-green); box-shadow: 0 0 10px var(--accent-green);}
+
+        #chord-view, #scales-view { display: none; }
+    </style>
+</head>
+<body>
+
+    <!-- SETLIST VIEW -->
+    <div id="setlist-view">
+        <div class="page-header">
+            <div class="header-row">
+                <div class="app-title">Doyler Bass App</div>
+                <div class="header-right">
+                    <div class="clock" id="clock">00:00</div>
+                    <button class="btn-action" onclick="showScales()">SCALES</button>
+                </div>
+            </div>
+            <div class="progress-text" id="progress-text">Set Progress: 0 / 36</div>
+            <div class="tuning-bar">E ➔ <span>D.</span> | A ➔ <span>G.</span> | D ➔ <span>C.</span> | G ➔ <span>F.</span></div>
+            <input type="text" id="search-bar" style="width:100%; padding:20px; font-size:22px; border-radius:12px; background:var(--bg-surface); color:white; border:none; outline:none;" placeholder="Search..." oninput="filterSongs()">
+        </div>
+        <div id="song-list"></div>
+        <button onclick="resetSetlist()" style="background:#334155; color:white; border:none; width:100%; padding:20px; border-radius:12px; font-size:20px; margin-top:20px; font-weight:bold; cursor:pointer;">↺ RESET SETLIST</button>
+    </div>
+
+    <!-- SONG VIEW -->
+    <div id="chord-view">
+        <div class="page-header">
+            <div class="header-row">
+                <button class="btn-action" onclick="showMain()">← HOME</button>
+                <div class="header-right">
+                    <div class="clock" id="clock-chord">00:00</div>
+                    <button class="btn-action" onclick="showScales()">SCALES</button>
+                </div>
+            </div>
+            <div class="progress-text" id="progress-chord">0 / 36</div>
+        </div>
+        <h1 id="active-title"></h1>
+        <button id="tick-button" class="btn-large" onclick="toggleCurrentSong()">MARK SONG DONE</button>
+        <div id="active-chords" class="chords"></div>
+        <div style="margin-top:50px;">
+            <div style="font-size:20px; color:var(--text-muted); margin-bottom:15px; font-weight:bold;">Groove Suggestions:</div>
+            <div id="up-next-list"></div>
+        </div>
+        <button id="autoscroll-btn" class="fab-scroll" onclick="toggleAutoscroll()">▶ SCROLL</button>
+    </div>
+
+    <!-- SCALES VIEW -->
+    <div id="scales-view">
+        <div class="page-header">
+            <div class="header-row">
+                <button class="btn-action" onclick="showMain()">← HOME</button>
+                <div class="clock" id="clock-scales">00:00</div>
+            </div>
+        </div>
+        <h1 style="text-align:center; color:var(--accent-purple); font-size:40px; margin-bottom: 20px;">Bass Scales</h1>
+        <select id="scale-picker" onchange="renderScale(this.value)">
+            <option value="min_pent">Minor Pentatonic</option>
+            <option value="maj_pent">Major Pentatonic</option>
+            <option value="blues">Blues Scale</option>
+            <option value="major">Major Scale</option>
+            <option value="natural_minor">Natural Minor</option>
+            <option value="dorian">Dorian Mode</option>
+            <option value="mixolydian">Mixolydian</option>
+        </select>
+        <div id="scale-info" style="margin:20px 0; font-size:24px; color:var(--text-muted); font-style: italic;"></div>
+        <div id="fret-grid" class="fretboard"></div>
+        <p style="font-size: 24px; color:var(--text-muted); margin-top:30px; line-height: 1.4; font-weight:bold;">Start the <span style="color:var(--accent-red);">RED</span> dot on your Root note.</p>
+    </div>
+
+    <script>
+        const songs = [
+            { title: "Foo Fighters - Walk", groove: "anthem", played: false, setup: "Vibe: Building alt-rock anthem (~136 BPM)\nME-50B: Overdrive. Drive hard on the bridge.\nTechnique: Pick.", chords: "<span class='section'>Intro & 1st Verse</span>A (consistent)\n<span class='section'>Verse / Chorus</span>A     E     B     D\n<span class='section'>Runs / Outro</span>D     E     F (run up)\n<span class='section'>Note</span>Scale: A Major Pentatonic" },
+            { title: "Jimmy Eat World - The Sweetness", groove: "pop-punk", played: false, setup: "Vibe: Anthemic (~135 BPM)\nME-50B: Mid-gain Overdrive.\nTechnique: Pick.", chords: "<span class='section'>Verse</span>D     F\n<span class='section'>Chorus</span>Bb   C   D\nBb   C   F\n<span class='section'>Interlude</span>G    Bb   F\n<span class='section'>Note</span>Scale: D Major Pentatonic or D Natural Minor" },
+            { title: "Stereophonics - Dakota", groove: "alt-rock", played: false, setup: "Vibe: Steady motorik beat (~147 BPM)\nME-50B: Light Tube Drive.\nTechnique: Pick.", chords: "<span class='section'>Verse</span>E     C#    A\n<span class='section'>Chorus</span>A     E\n<span class='section'>Bridge</span>E     B     A\n<span class='section'>Note</span>Scale: E Major or E Major Pentatonic" },
+            { title: "Muse - Time Is Running Out", groove: "heavy", played: false, setup: "Vibe: Aggressive fuzz-groove (~118 BPM)\nME-50B: SYNTH BASS or heavy Fuzz. This needs to sound massive.\nTechnique: Pick or hard Fingers.", chords: "<span class='section'>Verse</span>Bass Riff\n<span class='section'>Pre-Chorus</span>F   G   A   G\nF   G   A   C\n<span class='section'>Chorus</span>F   G   A   C\n<span class='section'>Bridge</span>D   A   E\n<span class='section'>Note</span>Scale: D Natural Minor" },
+            { title: "The Cult - She Sells Sanctuary", groove: "alt-rock", played: false, setup: "Vibe: Flanged-out rock (~140 BPM)\nME-50B: Drive with a hint of modulation if you can step on it.\nTechnique: Pick.", chords: "<span class='section'>Verse</span>D     C     G\n<span class='section'>Chorus</span>D     C     G\n<span class='section'>Note</span>Scale: D Mixolydian or D Major Pentatonic" },
+            { title: "Jimmy Eat World - The Middle", groove: "pop-punk", played: false, setup: "Vibe: Straightahead pop-rock (~162 BPM)\nME-50B: Compressor to keep the 8th notes perfectly even.\nTechnique: Pick.", chords: "<span class='section'>Verse / Chorus</span>D     A     G\n<span class='section'>Note</span>Straight 8th notes driving the whole song. Scale: D Major or D Major Pentatonic" },
+            { title: "Reef - Place Your Hands", groove: "alt-rock", played: false, setup: "Vibe: Bluesy swagger (~104 BPM)\nME-50B: Vintage Drive. Warm and fat.\nTechnique: Pick or Fingers.", chords: "<span class='section'>Verse / Chorus</span>D     G\n<span class='section'>Pre-Chorus (And the way...)</span>Em    G     D\n<span class='section'>Bridge (Hide from...)</span>Bm    G     D\n<span class='section'>Note</span>Scale: D Major Pentatonic or B Minor Pentatonic" },
+            { title: "Lenny Kravitz - Are You Gonna Go My Way", groove: "classic-rock", played: false, setup: "Vibe: Heavy Rock (~130 BPM)\nME-50B: Heavy Overdrive.\nTechnique: Pick.", chords: "<span class='section'>Intro</span>High E\n<span class='section'>Verse</span>E     G\n<span class='section'>Chorus</span>G     A     E\n<span class='section'>Note</span>Scale: E Minor Pentatonic or E Blues Scale" },
+            { title: "Guns N' Roses - Sweet Child O' Mine", groove: "anthem", played: false, setup: "Vibe: Classic swing rock (~125 BPM)\nME-50B: Clean Preamp. Lots of bottom end.\nTechnique: Fingers.", chords: "<span class='section'>Verse</span>D     C     G     D\n<span class='section'>Chorus</span>A     C     D\n<span class='section'>Solo 1</span>Em    C     B     Am\n<span class='section'>Solo 2 (Where do we go...)</span>Em    G     A     C   D\n<span class='section'>Note</span>Scale: D Mixolydian (Verse/Chorus) / E Minor Pentatonic (Solos)" },
+            { title: "AC/DC - You Shook Me All Night Long", groove: "classic-rock", played: false, setup: "Vibe: Pumping rock (~127 BPM)\nME-50B: Natural Drive/Crunch. Keep EQ mid-heavy to cut through.\nTechnique: Pick.", chords: "<span class='section'>Verse / Chorus</span>G     C     D\n<span class='section'>Note</span>Riff uses G, C, D notes.\nScale: G Major Pentatonic or G Mixolydian" },
+            { title: "Thin Lizzy/Metallica - Whiskey in the Jar", groove: "heavy", played: false, setup: "Vibe: Heavy rock (~133 BPM)\nME-50B: Heavy Drive.\nTechnique: Pick.", chords: "<span class='section'>Main</span>E     G     C\n<span class='section'>Mushy Part</span>D     C\n<span class='section'>Note</span>Scale: E Minor Pentatonic" },
+            { title: "Black Sabbath - Paranoid", groove: "heavy", played: false, setup: "Vibe: Relentless driving metal (~164 BPM)\nME-50B: Classic Overdrive. Bottom boost.\nTechnique: Pick.", chords: "<span class='section'>Riff</span>E     D\n<span class='section'>Verse</span>E (8th notes throughout)\n<span class='section'>Changes</span>C (at times)\n<span class='section'>Note</span>Scale: E Minor Pentatonic" },
+            { title: "Creedence Clearwater Revival - Green River / Fortunate Son", groove: "classic-rock", played: false, setup: "Vibe: Swampy / Driving (~133 BPM)\nME-50B: Tube Overdrive (mild).\nTechnique: Pick.", chords: "<span class='section'>Green River</span>E   C   A   E\n<span class='section'>Fortunate Son (Intro)</span>G\n<span class='section'>Verse</span>G   F   C\n<span class='section'>Chorus</span>G   D   C\n<span class='section'>Note</span>Scale: E Minor Pentatonic (Green River) & G Major Pentatonic (Fortunate Son)" },
+            { title: "Audioslave - Like a Stone", groove: "alt-rock", played: false, setup: "Vibe: Slow, dragging groove (~108 BPM)\nME-50B: Heavy Compression to sustain notes. Slight overdrive on Chorus.\nTechnique: Fingers (Dig in on the chorus).", chords: "<span class='section'>Verse</span>A     G     E     F\n<span class='section'>Pre-Chorus (I'll wait...)</span>F     A     G\nF     A     E\n<span class='section'>Chorus</span>A     C     G   (x2)\n<span class='section'>Solo</span>A     C     G   (x2)\nA     F\nA     G\nA     F\nA     E\n<span class='section'>Note</span>Scale: A Natural Minor or A Minor Pentatonic" },
+            { title: "Red Hot Chili Peppers - Otherside", groove: "funky", played: false, setup: "Vibe: Melodic, driving (~123 BPM)\nME-50B: Clean Compressor. Need that Flea finger-style punch.\nTechnique: Fingers.", chords: "<span class='section'>Chorus</span>A     F     C     G\n<span class='section'>Verse</span>A     E\n<span class='section'>Pre-Chorus (Take It On The...)</span>G     A\n<span class='section'>Note</span>Flea's bassline drives this! Scale: A Natural Minor or A Minor Pentatonic" },
+            { title: "Primal Scream - Country Girl", groove: "alt-rock", played: false, setup: "Vibe: Stomping rock & roll (~120 BPM)\nME-50B: Heavy Overdrive. Gritty Rolling Stones vibe.\nTechnique: Pick.", chords: "<span class='section'>Verse</span>F     Bb    F     C     Bb    F\n<span class='section'>Chorus</span>F     Bb    F     C\nF     Bb    F     C     F\n<span class='section'>Bridge (Riot City)</span>Bb    F   (x3)\nC\n<span class='section'>Note</span>Scale: F Major Pentatonic or F Major" },
+            { title: "Weezer - Hash Pipe", groove: "heavy", played: false, setup: "Vibe: Heavy, chugging (~118 BPM)\nME-50B: Bass Driver. Tight overdrive, strong low-end.\nTechnique: Pick.", chords: "<span class='section'>Verse</span>A     B     C\n<span class='section'>Chorus (Come on & kick me)</span>D     (Then Riff)\n<span class='section'>Bridge</span>F     E     D     C     B\n<span class='section'>Note</span>Scale: A Minor Pentatonic or A Blues Scale" },
+            { title: "Modest Mouse - Float On", groove: "indie-dance", played: false, setup: "Vibe: Bouncy indie (~105 BPM)\nME-50B: Clean Compressor. Boost the high-mids so the slides cut through.\nTechnique: Fingers.", chords: "<span class='section'>Verse / Chorus</span>F#    A#    D#    A#\n<span class='section'>Note</span>Scale: F# Major Pentatonic or D# Natural Minor" },
+            { title: "Bon Jovi - Livin' on a Prayer", groove: "anthem", played: false, setup: "Vibe: Massive arena rock (~123 BPM)\nME-50B: OCTAVE PEDAL is essential here to thicken the iconic intro line! Add heavy compression.\nTechnique: Fingers.", chords: "<span class='section'>Verse</span>Bass pedaling E\n<span class='section'>Pre-Chorus</span>C     D     E   (x3)\nD     C     D\n<span class='section'>Chorus</span>E     C     D\nG     C     D   (x2)\n<span class='section'>After Solo</span>E     C     D\nE     D     C     D\n<span class='section'>Key Change Chorus</span>G     Eb    F\nBb    Eb    F\n<span class='section'>Note</span>Scale: E Natural Minor. Shift to G Natural Minor for Key Change." },
+            { title: "Electric Six - Gay Bar", groove: "heavy", played: false, setup: "Vibe: Garage dance rock (~120 BPM)\nME-50B: Muff Fuzz or nasty distortion.\nTechnique: Pick.", chords: "<span class='section'>Verse</span>D\n<span class='section'>Chorus</span>D     C     D\n<span class='section'>Note</span>Scale: D Minor Pentatonic or D Blues Scale" },
+            { title: "The Temper Trap - Sweet Disposition", groove: "anthem", played: false, setup: "Vibe: Building, anthemic (~128 BPM)\nME-50B: Clean Compressor. Very even attack needed.\nTechnique: Fingers.", chords: "<span class='section'>Verse / Chorus</span>D     Bm    G     A\n<span class='section'>Hook (So stay there...)</span>D     Bm    G     Em\n<span class='section'>Note</span>Scale: D Major or B Natural Minor" },
+            { title: "Beastie Boys - Sabotage", groove: "heavy", played: false, setup: "Vibe: Frantic, aggressive (~84 BPM)\nME-50B: Heavy Fuzz/Distortion. Max out the grit.\nTechnique: Pick (Attack near the bridge).", chords: "<span class='section'>Verse / Main</span>A\n<span class='section'>Interlude</span>A     G#    G     F\nA     G#    G     F     A\n<span class='section'>Note</span>Scale: A Minor Pentatonic" },
+            { title: "Feeder - Buck Rogers", groove: "pop-punk", played: false, setup: "Vibe: Alt-rock bounce (~119 BPM)\nME-50B: Drive/Distortion.\nTechnique: Pick.", chords: "<span class='section'>Intro and Verse</span>E     G#    A\n<span class='section'>Pre-Chorus</span>B     A\n<span class='section'>Chorus</span>E     B     C#    A\nE     B     A\n<span class='section'>Note</span>Scale: E Major" },
+            { title: "Feeder - Just a Day", groove: "pop-punk", played: false, setup: "Vibe: High energy (~168 BPM)\nME-50B: Overdrive + Compressor.\nTechnique: Pick.", chords: "<span class='section'>Intro</span>A     E\n<span class='section'>Verse</span>E     B     A     C#\nE     B     A     E\n<span class='section'>Bridge</span>C#    G#    A     B\n<span class='section'>Note</span>Scale: E Major or E Major Pentatonic" },
+            { title: "The Rolling Stones - Gimme Shelter", groove: "classic-rock", played: false, setup: "Vibe: Dark, rolling groove (~118 BPM)\nME-50B: Vintage Tube Drive.\nTechnique: Pick or Fingers.", chords: "<span class='section'>Verse</span>C#\n<span class='section'>Intro / Chorus</span>C#    B     A     B\n<span class='section'>Note</span>Scale: C# Minor Pentatonic" },
+            { title: "The Cure - Friday I'm In Love", groove: "indie-dance", played: false, setup: "Vibe: Jangly 80s pop (~136 BPM)\nME-50B: CHORUS pedal is a must here. Clean amp.\nTechnique: Pick.", chords: "<span class='section'>Intro / Verse</span>D     G     D     A (run to B)\nG     D     A\n<span class='section'>Chorus</span>G     A     B     G\nD     A\n<span class='section'>Bridge</span>B     C     D     A (run to B)\nC     D     A\n<span class='section'>Solo / Outro</span>D     G     D     A (run to B)\nG     D     A\n<span class='section'>Note</span>Scale: D Major" },
+            { title: "Pixies - Here Comes Your Man", groove: "indie-dance", played: false, setup: "Vibe: Laid back surf-pop (~128 BPM)\nME-50B: Clean with a tiny bit of reverb/chorus if available.\nTechnique: Fingers.", chords: "<span class='section'>Verse</span>D     A     E     G\n<span class='section'>Bass Riff</span>D     G\n<span class='section'>So Long Part</span>F#    G     A     D\n<span class='section'>Note</span>Kim Deal's classic driving 8th notes. Scale: D Major Pentatonic" },
+            { title: "The Rolling Stones - Jumping Jack Flash", groove: "classic-rock", played: false, setup: "Vibe: Swagger (~136 BPM)\nME-50B: Dirty Overdrive.\nTechnique: Pick.", chords: "<span class='section'>Intro and Verse</span>B     E     A\n<span class='section'>Chorus</span>D     A     E     B\n<span class='section'>Note</span>Scale: B Blues or B Minor Pentatonic" },
+            { title: "Don Henley / The Ataris - Boys of Summer", groove: "anthem", played: false, setup: "Vibe: Upbeat rock (~145 BPM)\nME-50B: Add a touch of Chorus to give it that 80s width.\nTechnique: Pick.", chords: "<span class='section'>Verse</span>C#    A     B     A\n<span class='section'>Chorus</span>E     B     A\n<span class='section'>Note</span>Scale: C# Minor Pentatonic or E Major" },
+            { title: "The Clash - Should I Stay or Should I Go", groove: "classic-rock", played: false, setup: "Vibe: Classic punk (~113 BPM)\nME-50B: Overdrive.\nTechnique: Pick.", chords: "<span class='section'>Intro / Riff</span>D\n<span class='section'>Verse</span>D\nG     F\n<span class='section'>Chorus</span>D     G     A\n<span class='section'>Note</span>Scale: D Mixolydian" },
+            { title: "The Strokes - Last Nite", groove: "indie-dance", played: false, setup: "Vibe: Garage rock (~104 BPM)\nME-50B: Drive/Crunch. Mid-heavy.\nTechnique: Pick.", chords: "<span class='section'>Intro</span>F (High)     G\n<span class='section'>Verse</span>C     D     G     E\n<span class='section'>Chorus</span>F     G\n<span class='section'>Solo</span>C     F     G\n<span class='section'>Note</span>Scale: C Major Pentatonic" },
+            { title: "Wet Leg - Chaise Longue", groove: "indie-dance", played: false, setup: "Vibe: Post-punk deadpan (~120 BPM)\nME-50B: Light Drive. Keep the rhythm completely relentless.\nTechnique: Downpicking.", chords: "<span class='section'>Main Riff</span>G     C\n<span class='section'>Note</span>Relentless downpicking! Just pedaling G and C. Scale: G Major Pentatonic or G Mixolydian" },
+            { title: "Rage Against the Machine - Killing in the Name", groove: "heavy", played: false, setup: "Vibe: Heavy, syncopated funk-metal (~89 BPM)\nME-50B: Muff Drive + Compressor.\nTechnique: Pick (Attack hard).", chords: "<span class='section'>Intro</span>E     Eb\n<span class='section'>Verse</span>E     C     D  (Run up: F F# D)\n<span class='section'>Chorus</span>D     Eb-E\n<span class='section'>Bridge / Solo</span>D (Driving 8th notes)\n<span class='section'>Build-up (Fuck you...)</span>D\n<span class='section'>Outro</span>D (Hammer on)\n<span class='section'>Note</span>Scale: D Blues Scale" },
+            { title: "Blink-182 - All the Small Things", groove: "pop-punk", played: false, setup: "Vibe: Pop-punk bounce (~148 BPM)\nME-50B: Clean Compressor. Punchy mids.\nTechnique: Downpicking only!", chords: "<span class='section'>Intro / Chorus</span>C     G     F     G\n<span class='section'>Verse</span>C     G     F\n<span class='section'>Bridge (Na na na...)</span>C     F     G\n<span class='section'>Note</span>Mark Hoppus downpicking! Scale: C Major or C Major Pentatonic" },
+            { title: "Two Door Cinema Club - What You Know", groove: "indie-dance", played: false, setup: "Vibe: Indie dance (~139 BPM)\nME-50B: Compressor. Very plucky and articulate.\nTechnique: Fingers.", chords: "<span class='section'>Intro / Chorus</span>F#    A     D     F#\n<span class='section'>Verse</span>F#    E     C#    D\n<span class='section'>Bridge</span>F#    A\n<span class='section'>Note</span>Scale: F# Natural Minor or F# Minor Pentatonic" },
+            { title: "The Killers - When You Were Young", groove: "anthem", played: false, setup: "Vibe: Driving stadium rock (~130 BPM)\nME-50B: Overdrive/Distortion. Massive sound.\nTechnique: Pick.", chords: "<span class='section'>Main Riff</span>F     G     A     C\n<span class='section'>Build up</span>G\n<span class='section'>Walk down from</span>C\n<span class='section'>Note</span>Scale: F Major / A Minor" }
+        ];
+
+        // Sort songs alphabetically
+        songs.sort((a, b) => a.title.localeCompare(b.title));
+
+        let currentSong = null;
+
+        function updateDisplay() {
+            const played = songs.filter(s => s.played).length;
+            const text = `Set Progress: ${played} / ${songs.length} Played`;
+            document.querySelectorAll('.progress-text').forEach(el => el.innerText = text);
+            const now = new Date().toLocaleTimeString('en-IE', {hour: '2-digit', minute:'2-digit', hour12: false});
+            document.querySelectorAll('.clock').forEach(el => el.innerText = now);
+        }
+
+        function renderList(filtered) {
+            const container = document.getElementById('song-list');
+            container.innerHTML = '';
+            filtered.forEach(s => {
+                const row = document.createElement('div'); row.className = 'song-row';
+                row.innerHTML = `<div class='tick-box ${s.played ? 'played' : ''}'>✓</div><button class='song-button ${s.played ? 'played' : ''}'>${s.title}</button>`;
+                row.querySelector('.song-button').onclick = () => openSong(s);
+                row.querySelector('.tick-box').onclick = () => { s.played = !s.played; renderList(filtered); };
+                container.appendChild(row);
+            });
+            updateDisplay();
+        }
+
+        function openSong(s) {
+            currentSong = s;
+            document.getElementById('setlist-view').style.display = 'none';
+            document.getElementById('scales-view').style.display = 'none';
+            document.getElementById('chord-view').style.display = 'block';
+            document.getElementById('active-title').innerText = s.title;
+            
+            document.getElementById('active-chords').innerHTML = `<div class='setup'>${s.setup.replace(/\n/g, '<br>')}</div>` + s.chords;
+            
+            const tickBtn = document.getElementById('tick-button');
+            tickBtn.innerText = s.played ? "SONG DONE ✓" : "MARK SONG DONE";
+            tickBtn.className = `btn-large ${s.played ? 'done' : ''}`;
+            
+            updateGrooveSuggestion(s);
+            window.scrollTo(0,0);
+        }
+
+        function toggleCurrentSong() {
+            if(currentSong) {
+                currentSong.played = !currentSong.played;
+                openSong(currentSong);
+            }
+        }
+
+        function updateGrooveSuggestion(current) {
+            const list = document.getElementById('up-next-list');
+            list.innerHTML = '';
+            let pool = songs.filter(s => s.groove === current.groove && s.title !== current.title && !s.played);
+            if (pool.length === 0) pool = songs.filter(s => !s.played && s.title !== current.title);
+            pool.sort(() => 0.5 - Math.random()).slice(0,3).forEach((s, index) => {
+                const btn = document.createElement('button');
+                btn.className = 'suggestion-btn';
+                btn.innerText = (index + 1) + ". " + s.title;
+                btn.onclick = () => openSong(s);
+                list.appendChild(btn);
+            });
+        }
+
+        function resetSetlist() {
+            if(confirm("Untick all songs?")) {
+                songs.forEach(s => s.played = false);
+                renderList(songs);
+            }
+        }
+
+        function showMain() {
+            if(isScrolling) toggleAutoscroll();
+            document.getElementById('chord-view').style.display = 'none';
+            document.getElementById('scales-view').style.display = 'none';
+            document.getElementById('setlist-view').style.display = 'block';
+            renderList(songs);
+            window.scrollTo(0,0);
+        }
+
+        function showScales() {
+            if(isScrolling) toggleAutoscroll();
+            document.getElementById('setlist-view').style.display = 'none';
+            document.getElementById('chord-view').style.display = 'none';
+            document.getElementById('scales-view').style.display = 'block';
+            renderScale('min_pent');
+            window.scrollTo(0,0);
+        }
+
+        let isScrolling = false;
+        function toggleAutoscroll() {
+            const btn = document.getElementById('autoscroll-btn');
+            isScrolling = !isScrolling;
+            if(isScrolling) {
+                btn.innerText = '⏸ PAUSE'; btn.classList.add('active');
+                window.scrollInterval = setInterval(() => window.scrollBy(0, 1), 40);
+            } else {
+                btn.innerText = '▶ SCROLL'; btn.classList.remove('active');
+                clearInterval(window.scrollInterval);
+            }
+        }
+
+        function filterSongs() {
+            const q = document.getElementById('search-bar').value.toLowerCase();
+            renderList(songs.filter(s => s.title.toLowerCase().includes(q)));
+        }
+
+        // Scales Logic
+        const scaleData = {
+            "min_pent": { info: "The 'Essential' Rock box.", map: [['X','','X',''],['X','','R',''],['X','','X',''],['R','','','X']] },
+            "maj_pent": { info: "Sweet, bright, and country.", map: [['X','R','',''],['X','','','X'],['X','','','X'],['','R','','X']] },
+            "blues": { info: "The 'Dirty' pentatonic.", map: [['X','','X',''],['X','','R',''],['X','B','X',''],['R','','','X']] },
+            "major": { info: "Do-Re-Mi. Full melodic sound.", map: [['X','','R',''],['X','X','','X'],['X','X','','X'],['','R','','X']] },
+            "natural_minor": { info: "Dark, moody, and metal.", map: [['X','','X',''],['X','R','',''],['X','X','','X'],['R','','X','X']] },
+            "dorian": { info: "The Funk/Groove mode.", map: [['X','X','R',''],['X','X','','X'],['X','X','','X'],['R','','X','X']] },
+            "mixolydian": { info: "The Blues-Rock dominant sound.", map: [['X','R','',''],['X','X','','X'],['X','X','','X'],['','R','','X']] }
+        };
+
+        function renderScale(key) {
+            const s = scaleData[key];
+            document.getElementById('scale-info').innerText = s.info;
+            const g = document.getElementById('fret-grid'); g.innerHTML = '';
+            const names = ["G","D","A","E"];
+            s.map.forEach((row, rowIndex) => {
+                const label = document.createElement('div'); label.className='string-label'; label.innerText=names[rowIndex]; g.appendChild(label);
+                row.forEach(val => {
+                    const f = document.createElement('div'); f.className='fret';
+                    if(val !== '') {
+                        const d = document.createElement('div');
+                        d.className = `note-dot ${val==='R'?'root':val==='B'?'blue-note':'active'}`;
+                        d.innerText = val; f.appendChild(d);
+                    }
+                    g.appendChild(f);
+                });
+            });
+        }
+
+        setInterval(updateDisplay, 1000);
+        renderList(songs);
+    </script>
+    
+    <!-- PWA Service Worker Registration -->
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js')
+                    .then(registration => {
+                        console.log('Service Worker successfully registered with scope: ', registration.scope);
+                    })
+                    .catch(error => {
+                        console.log('Service Worker registration failed: ', error);
+                    });
+            });
+        }
+    </script>
+</body>
+</html>
